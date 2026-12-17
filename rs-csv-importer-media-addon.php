@@ -3,7 +3,7 @@
  * Plugin Name:       RS CSV Importer Media Add-On
  * Plugin URI:        https://github.com/torounit/rs-csv-importer-media-addon
  * Description:       Really Simple CSV Importer Add-on. Media's URL (Images, Documents... etc) in CSV, Download Media and Convert url to attachment ID.
- * Version:           1.1.0
+ * Version:           2.0.0
  * Requires at least: 7.0
  * Requires PHP:      8.2
  * Requires Plugins:  really-simple-csv-importer
