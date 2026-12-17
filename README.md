@@ -5,7 +5,7 @@ Donate link: https://www.paypal.me/torounit
 Tags: importer, csv, rscsv  
 Requires at least: 7.0  
 Tested up to: 7.2  
-Stable tag: 1.1.0  
+Stable tag: 2.0.0  
 Requires PHP: 8.2  
 License: GPLv2 or later  
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -61,7 +61,7 @@ Files in other directories are not imported, as they would become attachments wi
 
 ## Changelog
 
-### Unreleased
+### 2.0.0
 
 - Security: only import files of a type that WordPress allows to be uploaded, and whose content is of that type.
 - Security: only import local files from the uploads directory of the site, by their absolute path. Files elsewhere became attachments without a working URL. On a multisite network, the main site cannot import the files of the other sites.

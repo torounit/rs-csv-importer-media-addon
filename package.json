@@ -1,6 +1,6 @@
 {
 	"name": "rs-csv-importer-media-addon",
-	"version": "1.1.0",
+	"version": "2.0.0",
 	"description": "Really Simple CSV Importer add-on that downloads media in CSV and converts their URLs to attachment IDs.",
 	"author": "Toro_Unit",
 	"license": "GPL-2.0-or-later",
