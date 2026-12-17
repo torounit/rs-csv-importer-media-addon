@@ -267,6 +267,65 @@ class Import_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * When the uploads directory is a symbolic link, the attachment is still
+	 * registered with a path relative to it, so that it has a working URL.
+	 */
+	public function test_local_file_in_symlinked_uploads_is_converted(): void {
+		$real = $this->dir . '/real-uploads';
+		$link = $this->dir . '/uploads';
+		mkdir( $real );
+		symlink( $real, $link );
+
+		$filter = function ( array $upload_dir ) use ( $link ): array {
+			$upload_dir['basedir'] = $link;
+			$upload_dir['path']    = $link;
+			$upload_dir['baseurl'] = 'https://example.org/uploads';
+			$upload_dir['url']     = 'https://example.org/uploads';
+
+			return $upload_dir;
+		};
+		add_filter( 'upload_dir', $filter );
+
+		$path = $this->copy_fixture( 'wapuu-original.png', $link );
+
+		list( $post ) = $this->import( array( array( 'png' => $path ) ) );
+
+		$attachment = $this->assert_attachment( $post, 'png' );
+
+		$this->assertSame( 'wapuu-original.png', get_post_meta( $attachment->ID, '_wp_attached_file', true ) );
+		$this->assertSame( 'https://example.org/uploads/wapuu-original.png', wp_get_attachment_url( $attachment->ID ) );
+
+		// Before the filter goes, so the files are removed from the right directory.
+		wp_delete_attachment( $attachment->ID, true );
+		remove_filter( 'upload_dir', $filter );
+		unlink( $link );
+		$this->rmdir( $real );
+		rmdir( $real );
+	}
+
+	/**
+	 * On the main site of a network, the files of the other sites are in its
+	 * uploads directory, and are not its own.
+	 *
+	 * @group ms-required
+	 */
+	public function test_local_file_of_another_site_is_kept(): void {
+		if ( ! is_multisite() || ! is_main_site() ) {
+			$this->markTestSkipped( 'Needs the main site of a multisite network.' );
+		}
+
+		$directory = wp_get_upload_dir()['basedir'] . '/sites/2';
+		wp_mkdir_p( $directory );
+		$path = $this->copy_fixture( 'wapuu-original.png', $directory );
+
+		list( $post ) = $this->import( array( array( 'png' => $path ) ) );
+
+		$this->assertSame( $path, get_post_meta( $post->ID, 'png', true ) );
+
+		unlink( $path );
+	}
+
+	/**
 	 * Stream wrappers and relative paths are never treated as local files.
 	 */
 	public function test_stream_wrappers_are_kept(): void {

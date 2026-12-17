@@ -78,11 +78,11 @@ class File_Policy {
 		}
 
 		// The value may be a symbolic link to a file of another type, or outside the uploads directory.
-		if ( ! $this->is_allowed_type( wp_basename( $file ) ) || ! $this->is_in_uploads_directory( $file ) ) {
+		if ( ! $this->is_allowed_type( wp_basename( $file ) ) ) {
 			return null;
 		}
 
-		return $file;
+		return $this->get_path_in_uploads_directory( $file );
 	}
 
 	/**
@@ -141,21 +141,39 @@ class File_Policy {
 	}
 
 	/**
-	 * Whether the file is in the uploads directory.
+	 * Returns the path of a file as WordPress writes it, if it is in the uploads directory of the site.
 	 *
 	 * A file elsewhere would become an attachment without a working URL, as
-	 * attachments are registered where they are.
+	 * attachments are registered where they are. For the same reason the path
+	 * is returned under the uploads directory as WordPress names it, which is
+	 * not the resolved path when that directory is a symbolic link.
 	 *
 	 * @param string $file Resolved path of the file.
+	 *
+	 * @return string|null The path, or null when the file is not in the uploads directory of the site.
 	 */
-	private function is_in_uploads_directory( string $file ): bool {
+	private function get_path_in_uploads_directory( string $file ): ?string {
 		$upload_dir = wp_get_upload_dir();
 		$directory  = realpath( $upload_dir['basedir'] );
 
 		if ( false === $directory ) {
-			return false;
+			return null;
 		}
 
-		return str_starts_with( wp_normalize_path( $file ), trailingslashit( wp_normalize_path( $directory ) ) );
+		$file      = wp_normalize_path( $file );
+		$directory = trailingslashit( wp_normalize_path( $directory ) );
+
+		if ( ! str_starts_with( $file, $directory ) ) {
+			return null;
+		}
+
+		$relative_path = substr( $file, strlen( $directory ) );
+
+		// The uploads directory of the main site of a network holds those of the other sites.
+		if ( is_multisite() && is_main_site() && str_starts_with( strtolower( $relative_path ), 'sites/' ) ) {
+			return null;
+		}
+
+		return trailingslashit( $upload_dir['basedir'] ) . $relative_path;
 	}
 }
