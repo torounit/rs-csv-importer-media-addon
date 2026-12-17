@@ -1,0 +1,73 @@
+name: Release
+on:
+    release:
+        types: [published]
+
+jobs:
+    # Catches a release created by hand, or a draft whose tag was edited.
+    check-version:
+        name: Check Version
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v7
+
+            - name: Check the tag matches the versions in the files
+              env:
+                  TAG: ${{ github.event.release.tag_name }}
+              run: bin/check-version.sh "$TAG"
+
+    lint:
+        name: Lint
+        needs: check-version
+        uses: ./.github/workflows/lint.yml
+
+    test:
+        name: Test
+        needs: check-version
+        uses: ./.github/workflows/test.yml
+
+    plugin-check:
+        name: Plugin Check
+        needs: check-version
+        uses: ./.github/workflows/plugin-check.yml
+        permissions:
+            contents: read
+            pull-requests: write
+
+    release:
+        name: Upload Release Asset
+        needs: [check-version, lint, test, plugin-check]
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v7
+
+            # Deploys to WordPress.org only when the WPORG_DEPLOY repository variable is "true".
+            # Otherwise build the zip the same way: the files .distignore does not list, in a
+            # rs-csv-importer-media-addon/ directory.
+            - name: Build plugin zip
+              if: vars.WPORG_DEPLOY != 'true'
+              run: |
+                  mkdir -p "$RUNNER_TEMP/rs-csv-importer-media-addon"
+                  rsync -rc --exclude-from=.distignore ./ "$RUNNER_TEMP/rs-csv-importer-media-addon/"
+                  (cd "$RUNNER_TEMP" && zip -r "$GITHUB_WORKSPACE/rs-csv-importer-media-addon.zip" rs-csv-importer-media-addon)
+
+            - name: WordPress Plugin Deploy
+              if: vars.WPORG_DEPLOY == 'true'
+              uses: 10up/action-wordpress-plugin-deploy@stable
+              with:
+                  generate-zip: true
+              env:
+                  SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+                  SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+                  SLUG: rs-csv-importer-media-addon
+
+            - name: Upload release asset
+              uses: softprops/action-gh-release@v3
+              env:
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              with:
+                  files: ${{ github.workspace }}/rs-csv-importer-media-addon.zip

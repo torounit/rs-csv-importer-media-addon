@@ -1,0 +1,26 @@
+# Dependencies
+/vendor/
+/node_modules/
+
+# IDE
+.idea/
+*.code-workspace
+
+# OS
+.DS_Store
+Thumbs.db
+
+# WordPress test config
+/wp-tests-config.php
+
+*.cache
+
+# Local PHPStan overrides
+/phpstan.neon
+*.log
+
+# Local wp-env overrides
+.wp-env*.override.json
+
+# Claude Code local settings
+.claude/settings.local.json

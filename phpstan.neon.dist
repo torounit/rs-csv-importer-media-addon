@@ -1,0 +1,10 @@
+includes:
+	- vendor/szepeviktor/phpstan-wordpress/extension.neon
+
+parameters:
+	level: 7
+	paths:
+		- rs-csv-importer-media-addon.php
+		- includes
+	scanFiles:
+		- tests/phpstan/stubs/really-simple-csv-importer.php

@@ -1,0 +1,4 @@
+# Dependency install scripts are blocked unless listed here.
+# fs-ext-extra-prebuilt ships prebuilt binaries, so its script is not needed.
+allowBuilds:
+    fs-ext-extra-prebuilt: false

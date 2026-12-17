@@ -1,35 +1,50 @@
 <?php
+/**
+ * Importer class.
+ *
+ * @package RS_CSV_Importer_Media_Addon
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 /**
- *
  * Class RS_CSV_Importer_Media_Plus
  *
  * @uses RS_CSV_Importer
- *
  */
-Class RS_CSV_Importer_Media_Plus extends RS_CSV_Importer {
+class RS_CSV_Importer_Media_Plus extends RS_CSV_Importer {
 
-
-	/** @var  RS_CSV_Media_Cache */
+	/**
+	 * Media cache.
+	 *
+	 * @var RS_CSV_Media_Cache
+	 */
 	private $cache;
 
-
+	/**
+	 * Constructor.
+	 */
 	public function __construct() {
-		parent::__construct();
+		// WP_Importer has no constructor in recent versions of WordPress.
+		if ( method_exists( parent::class, '__construct' ) ) {
+			parent::__construct();
+		}
+
 		add_filter( 'ext2type', array( $this, 'ext2type' ) );
 
 		$this->cache = RS_CSV_Media_Cache::get_instance();
-
 	}
 
 	/**
 	 * Insert post and postmeta using `RSCSV_Import_Post_Helper` class.
 	 *
-	 * @param array $post
-	 * @param array $meta
-	 * @param array $terms
-	 * @param string $thumbnail The uri or path of thumbnail image.
-	 * @param bool $is_update
+	 * @param array<string, mixed> $post      Post data.
+	 * @param array<string, mixed> $meta      Post meta.
+	 * @param array<string, mixed> $terms     Terms.
+	 * @param string               $thumbnail The uri or path of thumbnail image.
+	 * @param bool                 $is_update Whether the post is updated.
 	 *
 	 * @return RSCSV_Import_Post_Helper
 	 */
@@ -44,11 +59,7 @@ Class RS_CSV_Importer_Media_Plus extends RS_CSV_Importer {
 	}
 
 	/**
-	 *
 	 * Allowed File Types.
-	 *
-	 * @use ext2type
-	 * @param array $types
 	 *
 	 * ```
 	 * array(
@@ -64,33 +75,35 @@ Class RS_CSV_Importer_Media_Plus extends RS_CSV_Importer {
 	 * );
 	 * ```
 	 *
-	 * @return Array
+	 * @param array<string, string[]> $types File types and their extensions.
+	 *
+	 * @return array<string, string[]>
 	 */
-	public function ext2type( Array $types ) {
-		return apply_filters( 'really_simple_csv_importer_media_ext2type', $types );
+	public function ext2type( array $types ) {
+		return apply_filters( 'really_simple_csv_importer_media_ext2type', $types ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Public hook name since 1.0.0.
 	}
 
 	/**
-	 * @param RSCSV_Import_Post_Helper $h
-	 * @param $meta
+	 * Converts the media URLs and paths in the post meta to attachment IDs.
 	 *
-	 * @return mixed
+	 * @param RSCSV_Import_Post_Helper $h    Post helper.
+	 * @param array<string, mixed>     $meta Post meta.
+	 *
+	 * @return array<string, mixed>
 	 */
 	public function migrate_meta_to_media( RSCSV_Import_Post_Helper $h, $meta ) {
 
 		foreach ( $meta as $key => $value ) {
 
-			//同一のモノがあった場合は、キャッシュから取ってくる。
+			// Reuse the attachment for a value that was already imported.
 			if ( $this->cache->is_cached( $value ) ) {
 				$meta[ $key ] = $this->cache->get( $value );
-			}
-			else if ( $this->is_media_uri( $value ) ) {
+			} elseif ( $this->is_media_uri( $value ) ) {
 				$file         = $h->remoteGet( $value );
 				$attachment   = $h->setAttachment( $file );
 				$meta[ $key ] = $attachment;
 				$this->cache->set( $value, $attachment );
-			}
-			else if ( file_exists( $value ) and $this->is_valid_type( $value ) ) {
+			} elseif ( file_exists( $value ) && $this->is_valid_type( $value ) ) {
 				$attachment   = $h->setAttachment( $value );
 				$meta[ $key ] = $attachment;
 				$this->cache->set( $value, $attachment );
@@ -100,30 +113,37 @@ Class RS_CSV_Importer_Media_Plus extends RS_CSV_Importer {
 		return $meta;
 	}
 
-
 	/**
-	 * @param string $value
+	 * Whether the value is a URL of an allowed file type.
+	 *
+	 * @param mixed $value Post meta value.
 	 *
 	 * @return bool
 	 */
 	public function is_media_uri( $value ) {
-		if( ! is_string( $value ) ) {
+		if ( ! is_string( $value ) ) {
 			return false;
 		}
 
-		if ( parse_url( $value, PHP_URL_SCHEME ) ) {
+		if ( wp_parse_url( $value, PHP_URL_SCHEME ) ) {
 			return $this->is_valid_type( $value );
 		}
 		return false;
 	}
 
+	/**
+	 * Whether the extension of the path is an allowed file type.
+	 *
+	 * @param string $path File path or URL.
+	 *
+	 * @return bool
+	 */
 	public function is_valid_type( $path ) {
-		$path_arr = explode( ".", $path );
+		$path_arr = explode( '.', $path );
 		$ext      = array_pop( $path_arr );
 		if ( wp_ext2type( $ext ) ) {
 			return true;
 		}
 		return false;
 	}
-
 }
