@@ -66,6 +66,7 @@ Files in other directories are not imported, as they would become attachments wi
 - Security: only import files of a type that WordPress allows to be uploaded.
 - Security: only import local files from the uploads directory, by their absolute path. Files elsewhere became attachments without a working URL.
 - Security: only download `http://` and `https://` URLs, and never read local files through a stream wrapper.
+- Security: never import a PHP file or another script, whatever the site allows, also with an older version of Really Simple CSV Importer.
 - Keep the value, instead of replacing it with `0`, when its file could not be imported.
 - The file type of a URL is that of its path, so a URL with a query string is imported.
 - Fix a fatal error on import with recent versions of WordPress.

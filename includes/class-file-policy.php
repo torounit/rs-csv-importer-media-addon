@@ -92,7 +92,7 @@ class File_Policy {
 	 */
 	public function is_allowed_type( string $filename ): bool {
 		$extension = strtolower( pathinfo( $filename, PATHINFO_EXTENSION ) );
-		if ( '' === $extension ) {
+		if ( '' === $extension || $this->is_executable_name( $filename ) ) {
 			return false;
 		}
 
@@ -121,6 +121,23 @@ class File_Policy {
 		$filetype = wp_check_filetype( $filename );
 
 		return ! empty( $filetype['ext'] ) && ! empty( $filetype['type'] );
+	}
+
+	/**
+	 * Whether a web server could run a file of this name as a script.
+	 *
+	 * Checked whatever the filters and the settings of the site allow: such a
+	 * file is never imported. Every extension counts, not only the last, as a
+	 * server may run `shell.php.png` as PHP, and so do dot files such as `.htaccess`.
+	 *
+	 * @param string $filename File name.
+	 */
+	private function is_executable_name( string $filename ): bool {
+		if ( str_starts_with( $filename, '.' ) ) {
+			return true;
+		}
+
+		return 1 === preg_match( '/\.(?:php\d*|phtml?|pht|phps|phar|pgif|shtml?|cgi|pl|py|rb|sh|asp|aspx|jsp|jspx|cfm|exe|htaccess)(?:\.|$)/i', $filename );
 	}
 
 	/**

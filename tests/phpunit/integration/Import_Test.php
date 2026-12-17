@@ -329,6 +329,56 @@ class Import_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A PHP file is never imported, even when the site is set up to allow its
+	 * type, and neither is a file with a PHP extension before its last one.
+	 */
+	public function test_php_is_never_imported(): void {
+		add_filter(
+			'upload_mimes',
+			function ( array $mimes ): array {
+				$mimes['php'] = 'text/plain';
+
+				return $mimes;
+			}
+		);
+
+		$double_url = 'https://example.com/wapuu/shell.php.png';
+		$local      = $this->copy_fixture( 'wapuu-original.png', wp_upload_dir()['path'], 'local-shell.php' );
+		$double     = $this->copy_fixture( 'wapuu-original.png', wp_upload_dir()['path'], 'local-shell.php.png' );
+
+		list( $post ) = $this->import(
+			array(
+				array(
+					'php'          => self::PHP_URL,
+					'double'       => $double_url,
+					'local_php'    => $local,
+					'local_double' => $double,
+				),
+			)
+		);
+
+		$this->assertSame( self::PHP_URL, get_post_meta( $post->ID, 'php', true ) );
+		$this->assertSame( $double_url, get_post_meta( $post->ID, 'double', true ) );
+		$this->assertSame( $local, get_post_meta( $post->ID, 'local_php', true ) );
+		$this->assertSame( $double, get_post_meta( $post->ID, 'local_double', true ) );
+		$this->assertSame( array(), $this->requested_urls );
+		$this->assertCount( 0, get_posts( array( 'post_type' => 'attachment' ) ) );
+	}
+
+	/**
+	 * The query string of a URL never becomes part of the name of the downloaded
+	 * file, whatever the version of Really Simple CSV Importer.
+	 */
+	public function test_query_string_is_not_in_the_file_name(): void {
+		list( $post ) = $this->import( array( array( 'png' => self::PNG_URL . '?x=.php' ) ) );
+
+		$file = (string) get_attached_file( $this->assert_attachment( $post, 'png' )->ID );
+
+		$this->assertStringEndsWith( '.png', $file );
+		$this->assertSame( array(), glob( wp_upload_dir()['path'] . '/*.php' ) );
+	}
+
+	/**
 	 * The file types can be narrowed with the filter of the add-on.
 	 */
 	public function test_file_types_can_be_filtered(): void {

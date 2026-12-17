@@ -35,10 +35,11 @@ class RSCSV_Import_Post_Helper {
 	public function setAttachment( $file, $data = array() ) {}
 
 	/**
-	 * @param string               $url
-	 * @param array<string, mixed> $args
+	 * @param string|int $code
+	 * @param string     $message
+	 * @param mixed      $data
 	 *
-	 * @return string
+	 * @return void
 	 */
-	public function remoteGet( $url, $args = array() ) {}
+	public function addError( $code, $message, $data = '' ) {}
 }

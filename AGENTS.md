@@ -16,7 +16,8 @@ The add-on works through the hooks of Really Simple CSV Importer, and calls its 
 A CSV file is untrusted input, also when an administrator uploads it: it often comes from someone else, and on multisite a site administrator is not a super admin. It must not make the site download or expose a file that could not be uploaded to the media library by hand.
 
 - File types: listed by `really_simple_csv_importer_media_ext2type` **and** allowed by WordPress for upload (`wp_check_filetype()`). The filter can only narrow them.
-- URLs: `http` and `https` only, and the file type is that of the path. Really Simple CSV Importer downloads with `download_url()`, which refuses internal addresses.
+- URLs: `http` and `https` only, and the file type is that of the path. The add-on downloads with `download_url()`, which refuses internal addresses, and saves the file with `wp_handle_sideload()`, so its name never comes from the query string. It does not use `remoteGet()` of Really Simple CSV Importer, whose older versions name the file after the whole URL.
+- Executable files: a file whose name has a script extension anywhere (`shell.php`, `shell.php.png`, `.htaccess`) is never imported, whatever the filters and `upload_mimes` allow. A downloaded file is checked again under its final name, and removed if it fails.
 - Local files: absolute paths only, never a stream wrapper, resolved with `realpath()` and inside the uploads directory. Attachments are registered where the file is, so a file elsewhere would have no working URL. The file type is checked before the filesystem is touched.
 - A value that is not imported, or whose import fails, is kept as it is.
 

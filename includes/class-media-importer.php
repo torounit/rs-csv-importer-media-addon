@@ -125,8 +125,8 @@ class Media_Importer {
 		$url           = $this->policy->get_remote_url( $value );
 
 		if ( null !== $url ) {
-			$file = (string) $helper->remoteGet( $url );
-			if ( '' !== $file ) {
+			$file = $this->download( $helper, $url );
+			if ( null !== $file ) {
 				$attachment_id = (int) $helper->setAttachment( $file );
 
 				// Do not leave a download behind that did not become an attachment.
@@ -146,5 +146,56 @@ class Media_Importer {
 		}
 
 		return $attachment_id;
+	}
+
+	/**
+	 * Downloads a file into the uploads directory, and returns its path.
+	 *
+	 * The download does not go through Really Simple CSV Importer, whose older
+	 * versions name the file after the whole URL. WordPress names and checks it
+	 * as an upload, and the file is removed again unless its final name is one
+	 * that may be imported: no download may leave an executable file behind.
+	 *
+	 * @param RSCSV_Import_Post_Helper $helper Helper of the saved post, which collects the errors.
+	 * @param string                   $url    URL the file policy allowed.
+	 *
+	 * @return string|null The path of the file, or null when the download failed.
+	 */
+	private function download( RSCSV_Import_Post_Helper $helper, string $url ): ?string {
+		if ( ! function_exists( 'download_url' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
+
+		$temporary_file = download_url( $url );
+		if ( is_wp_error( $temporary_file ) ) {
+			$helper->addError( (string) $temporary_file->get_error_code(), $temporary_file->get_error_message() );
+
+			return null;
+		}
+
+		$upload = array(
+			'name'     => wp_basename( (string) wp_parse_url( $url, PHP_URL_PATH ) ),
+			'tmp_name' => $temporary_file,
+		);
+
+		$sideloaded = wp_handle_sideload( $upload, array( 'test_form' => false ) );
+
+		if ( ! empty( $sideloaded['error'] ) || empty( $sideloaded['file'] ) ) {
+			wp_delete_file( $temporary_file );
+			$helper->addError( 'media_download_failed', (string) ( $sideloaded['error'] ?? __( 'The file could not be saved.', 'rs-csv-importer-media-addon' ) ) );
+
+			return null;
+		}
+
+		$file = (string) $sideloaded['file'];
+
+		if ( ! $this->policy->is_allowed_type( wp_basename( $file ) ) ) {
+			wp_delete_file( $file );
+			$helper->addError( 'media_type_not_allowed', __( 'The file is of a type that is not imported.', 'rs-csv-importer-media-addon' ) );
+
+			return null;
+		}
+
+		return $file;
 	}
 }
