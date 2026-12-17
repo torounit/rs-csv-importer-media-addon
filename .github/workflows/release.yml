@@ -45,18 +45,7 @@ jobs:
             - name: Checkout code
               uses: actions/checkout@v7
 
-            # Deploys to WordPress.org only when the WPORG_DEPLOY repository variable is "true".
-            # Otherwise build the zip the same way: the files .distignore does not list, in a
-            # rs-csv-importer-media-addon/ directory.
-            - name: Build plugin zip
-              if: vars.WPORG_DEPLOY != 'true'
-              run: |
-                  mkdir -p "$RUNNER_TEMP/rs-csv-importer-media-addon"
-                  rsync -rc --exclude-from=.distignore ./ "$RUNNER_TEMP/rs-csv-importer-media-addon/"
-                  (cd "$RUNNER_TEMP" && zip -r "$GITHUB_WORKSPACE/rs-csv-importer-media-addon.zip" rs-csv-importer-media-addon)
-
             - name: WordPress Plugin Deploy
-              if: vars.WPORG_DEPLOY == 'true'
               uses: 10up/action-wordpress-plugin-deploy@stable
               with:
                   generate-zip: true
