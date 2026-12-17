@@ -109,16 +109,22 @@ class Import_Test extends WP_UnitTestCase {
 		$this->requested_urls[] = $url;
 
 		$found = self::PNG_URL === $url;
+		$body  = $found ? (string) file_get_contents( dirname( __DIR__ ) . '/fixtures/wapuu-original.png' ) : '';
+
+		// A streamed request, as download_url() makes, expects the body in a file.
+		if ( ! empty( $parsed_args['stream'] ) && ! empty( $parsed_args['filename'] ) ) {
+			file_put_contents( $parsed_args['filename'], $body );
+		}
 
 		return array(
 			'headers'  => array(),
-			'body'     => $found ? file_get_contents( dirname( __DIR__ ) . '/fixtures/wapuu-original.png' ) : '',
+			'body'     => $body,
 			'response' => array(
 				'code'    => $found ? 200 : 404,
 				'message' => $found ? 'OK' : 'Not Found',
 			),
 			'cookies'  => array(),
-			'filename' => null,
+			'filename' => $parsed_args['filename'] ?? null,
 		);
 	}
 
