@@ -4,8 +4,8 @@
 	"testsEnvironment": false,
 	"autoPort": true,
 	"plugins": [
-		".",
-		"https://downloads.wordpress.org/plugin/really-simple-csv-importer.zip"
+		"https://downloads.wordpress.org/plugin/really-simple-csv-importer.zip",
+		"."
 	],
 	"config": {
 		"WP_DEBUG": true,

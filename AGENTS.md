@@ -26,7 +26,7 @@ pnpm run plugin-check     # Run Plugin Check on wp-env
 
 ## Tests
 
-`tests/phpunit/integration` runs against WordPress with Really Simple CSV Importer installed (wp-env installs it, see `.wp-env.test.json`). HTTP requests are answered by a `pre_http_request` filter: tests must not depend on the network.
+`tests/phpunit/integration` runs against WordPress with Really Simple CSV Importer installed (wp-env installs it, see `.wp-env.test.json`). It is listed before the add-on there, since wp-env activates the plugins in order and the add-on requires it. HTTP requests are answered by a `pre_http_request` filter: tests must not depend on the network.
 
 Really Simple CSV Importer is not a Composer dependency, so PHPStan reads the signatures the add-on uses from `tests/phpstan/stubs/really-simple-csv-importer.php`.
 
