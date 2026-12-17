@@ -326,6 +326,24 @@ class Import_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A local file whose content is not of the type its extension says is left
+	 * alone, as an upload of it would be refused.
+	 */
+	public function test_local_file_with_other_content_is_kept(): void {
+		$path  = $this->copy_fixture( 'wapuu-original.svg', wp_upload_dir()['path'], 'local-not-an-image.png' );
+		$image = $this->copy_fixture_to_uploads( 'wapuu-original.png' );
+
+		$policy = new \RS_CSV_Importer_Media_Addon\File_Policy();
+		$this->assertFalse( $policy->is_allowed_file( $path ) );
+		$this->assertTrue( $policy->is_allowed_file( $image ) );
+
+		list( $post ) = $this->import( array( array( 'png' => $path ) ) );
+
+		$this->assertSame( $path, get_post_meta( $post->ID, 'png', true ) );
+		$this->assertCount( 0, get_posts( array( 'post_type' => 'attachment' ) ) );
+	}
+
+	/**
 	 * Stream wrappers and relative paths are never treated as local files.
 	 */
 	public function test_stream_wrappers_are_kept(): void {

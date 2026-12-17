@@ -189,7 +189,7 @@ class Media_Importer {
 
 		$file = (string) $sideloaded['file'];
 
-		if ( ! $this->policy->is_allowed_type( wp_basename( $file ) ) ) {
+		if ( ! $this->policy->is_allowed_file( $file ) ) {
 			wp_delete_file( $file );
 			$helper->addError( 'media_type_not_allowed', __( 'The file is of a type that is not imported.', 'rs-csv-importer-media-addon' ) );
 

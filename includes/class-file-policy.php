@@ -78,7 +78,7 @@ class File_Policy {
 		}
 
 		// The value may be a symbolic link to a file of another type, or outside the uploads directory.
-		if ( ! $this->is_allowed_type( wp_basename( $file ) ) ) {
+		if ( ! $this->is_allowed_file( $file ) ) {
 			return null;
 		}
 
@@ -121,6 +121,34 @@ class File_Policy {
 		$filetype = wp_check_filetype( $filename );
 
 		return ! empty( $filetype['ext'] ) && ! empty( $filetype['type'] );
+	}
+
+	/**
+	 * Whether a file may be imported, going by its name and by its content.
+	 *
+	 * The same check for a downloaded file and for a local one, and the one
+	 * WordPress makes for an upload: the content has to be of the type the
+	 * extension says.
+	 *
+	 * @param string $file Path of the file.
+	 */
+	public function is_allowed_file( string $file ): bool {
+		$filename = wp_basename( $file );
+
+		if ( ! $this->is_allowed_type( $filename ) ) {
+			return false;
+		}
+
+		$filetype = wp_check_filetype_and_ext( $file, $filename );
+
+		// A proper file name is one WordPress would rename the file to, as its content is of another type.
+		if ( empty( $filetype['ext'] ) || empty( $filetype['type'] ) || ! empty( $filetype['proper_filename'] ) ) {
+			return false;
+		}
+
+		// WordPress reads the content of an image itself, and that of other files with the fileinfo
+		// extension. Without it the content cannot be checked, so the file is not imported.
+		return str_starts_with( (string) $filetype['type'], 'image/' ) || extension_loaded( 'fileinfo' );
 	}
 
 	/**
