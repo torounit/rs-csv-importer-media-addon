@@ -57,6 +57,10 @@ class Import_Test extends WP_UnitTestCase {
 
 		add_filter( 'pre_http_request', array( $this, 'mock_http_request' ), 10, 3 );
 
+		// The importer saves downloads with WP_Filesystem, which is not "direct" when the
+		// files of WordPress belong to another user than the one running the tests.
+		add_filter( 'filesystem_method', array( $this, 'use_direct_filesystem' ) );
+
 		$this->import_csv(
 			array(
 				array( 'post_type', 'post_status', 'post_title', 'url', 'png', 'local_png', 'svg', 'local_svg' ),
@@ -109,6 +113,13 @@ class Import_Test extends WP_UnitTestCase {
 			'cookies'  => array(),
 			'filename' => null,
 		);
+	}
+
+	/**
+	 * Makes WP_Filesystem write files directly.
+	 */
+	public function use_direct_filesystem(): string {
+		return 'direct';
 	}
 
 	/**
