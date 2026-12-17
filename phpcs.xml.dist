@@ -1,0 +1,44 @@
+<?xml version="1.0"?>
+<ruleset name="RS CSV Importer Media Add-On">
+	<description>RS CSV Importer Media Add-On coding standards.</description>
+
+	<!-- What to scan -->
+	<file>.</file>
+	<exclude-pattern>/vendor/*</exclude-pattern>
+	<exclude-pattern>/node_modules/*</exclude-pattern>
+	<exclude-pattern>/tests/phpstan/stubs/*</exclude-pattern>
+
+	<!-- How to scan -->
+	<arg value="sp"/>
+	<arg name="parallel" value="8"/>
+	<arg name="extensions" value="php"/>
+
+	<!-- Rules -->
+	<rule ref="WordPress">
+		<exclude name="WordPress.Files.FileName.InvalidClassFileName"/>
+		<exclude name="WordPress.Files.FileName.NotHyphenatedLowercase"/>
+	</rule>
+
+	<rule ref="WordPress-Core"/>
+	<rule ref="WordPress-Docs"/>
+	<rule ref="WordPress-Extra"/>
+
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="rs-csv-importer-media-addon"/>
+			</property>
+		</properties>
+	</rule>
+
+	<!-- The tests work on local fixture files. -->
+	<rule ref="WordPress.WP.AlternativeFunctions">
+		<exclude-pattern>/tests/*</exclude-pattern>
+	</rule>
+
+	<!-- WordPress and PHP version compatibility -->
+	<config name="minimum_wp_version" value="7.0"/>
+	<config name="testVersion" value="8.2-"/>
+
+	<rule ref="PHPCompatibilityWP"/>
+</ruleset>

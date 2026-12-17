@@ -1,0 +1,43 @@
+name: Plugin Check
+on:
+    pull_request:
+        # README.md is the WordPress.org readme, which Plugin Check validates.
+        paths:
+            - '**'
+            - '!**.md'
+            - 'README.md'
+    push:
+        branches: [main]
+        paths:
+            - '**'
+            - '!**.md'
+            - 'README.md'
+    workflow_call:
+
+permissions:
+    contents: read
+    # The action posts the results as a pull request comment.
+    pull-requests: write
+
+jobs:
+    plugin-check:
+        name: Plugin Check
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+
+            # Plugin Check does not read .distignore, so check what ships, as release.yml builds it.
+            - name: Build the distributed plugin
+              run: |
+                  mkdir -p "$RUNNER_TEMP/rs-csv-importer-media-addon"
+                  rsync -rc --exclude-from=.distignore ./ "$RUNNER_TEMP/rs-csv-importer-media-addon/"
+
+            # The action writes its own .wp-env.json. Releases after v1.1.9 merge into an existing
+            # one instead, which would load "." and the development plugins too.
+            - name: Remove the wp-env config
+              run: rm .wp-env.json
+
+            - name: Run Plugin Check
+              uses: WordPress/plugin-check-action@v1
+              with:
+                  build-dir: ${{ runner.temp }}/rs-csv-importer-media-addon

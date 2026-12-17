@@ -1,0 +1,9 @@
+# Dirs
+.claude
+build
+node_modules
+vendor
+
+# Files
+composer.lock
+pnpm-lock.yaml

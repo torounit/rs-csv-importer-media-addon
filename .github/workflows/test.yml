@@ -1,0 +1,60 @@
+name: Test
+on:
+    pull_request:
+        paths-ignore:
+            - '**.md'
+    push:
+        branches: [main]
+        paths-ignore:
+            - '**.md'
+    workflow_call:
+
+permissions:
+    contents: read
+
+jobs:
+    phpunit:
+        name: PHPUnit (PHP ${{ matrix.php }} / WP ${{ matrix.wp }})
+        runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                php: ['8.2', '8.5']
+                wp: ['trunk', '7.2', '7.0']
+        steps:
+            - uses: actions/checkout@v7
+
+            # Installs the version in package.json's packageManager.
+            - name: Setup pnpm
+              uses: pnpm/action-setup@v6
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: .node-version
+                  cache: pnpm
+
+            # Blocks malicious npm packages: npm, npx and pnpm run through Aikido Safe Chain from here on.
+            - name: Install Aikido Safe Chain
+              run: |
+                  curl -fsSL https://github.com/AikidoSec/safe-chain/releases/download/1.5.27/install-safe-chain.sh -o /tmp/install-safe-chain.sh
+                  echo "600ebddcb3aaf1fd53653a8d7985df44528722c0f5ee7eb9fff86f26a1a4e5a8  /tmp/install-safe-chain.sh" | sha256sum -c -
+                  sh /tmp/install-safe-chain.sh --ci
+                  rm /tmp/install-safe-chain.sh
+
+            - name: Setup PHP
+              uses: shivammathur/setup-php@v2
+              with:
+                  php-version: ${{ matrix.php }}
+
+            - name: Install Node dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Install Composer dependencies
+              run: composer install --no-progress --no-interaction
+
+            - name: Run PHPUnit
+              run: pnpm run test:php
+              env:
+                  WP_ENV_PHP_VERSION: ${{ matrix.php }}
+                  WP_ENV_CORE: ${{ matrix.wp == 'trunk' && 'WordPress/WordPress#master' || format('WordPress/WordPress#{0}', matrix.wp) }}

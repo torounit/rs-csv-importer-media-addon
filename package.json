@@ -1,0 +1,51 @@
+{
+	"name": "rs-csv-importer-media-addon",
+	"version": "1.1.0",
+	"description": "Really Simple CSV Importer add-on that downloads media in CSV and converts their URLs to attachment IDs.",
+	"author": "Toro_Unit",
+	"license": "GPL-2.0-or-later",
+	"keywords": [
+		"wordpress",
+		"importer",
+		"csv"
+	],
+	"homepage": "https://github.com/torounit/rs-csv-importer-media-addon",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/torounit/rs-csv-importer-media-addon.git"
+	},
+	"bugs": "https://github.com/torounit/rs-csv-importer-media-addon/issues",
+	"private": true,
+	"engines": {
+		"node": ">=24",
+		"pnpm": ">=11"
+	},
+	"packageManager": "pnpm@12.29.0",
+	"devDependencies": {
+		"@wordpress/env": "^12.2.0",
+		"@wordpress/prettier-config": "^5.0.0",
+		"husky": "^9.1.7",
+		"lint-staged": "^17.6.0",
+		"prettier": "npm:wp-prettier@^3.9.6"
+	},
+	"scripts": {
+		"format": "prettier --write .",
+		"lint:format": "prettier --check .",
+		"lint:php": "wp-env --config=.wp-env.test.json run cli --env-cwd=wp-content/plugins/rs-csv-importer-media-addon composer run-script lint",
+		"lint:php:fix": "wp-env --config=.wp-env.test.json run cli --env-cwd=wp-content/plugins/rs-csv-importer-media-addon composer run-script format",
+		"lint:phpstan": "wp-env --config=.wp-env.test.json run cli --env-cwd=wp-content/plugins/rs-csv-importer-media-addon composer run-script phpstan",
+		"plugin-check": "bin/plugin-check.sh",
+		"test:php": "wp-env --config=.wp-env.test.json start && pnpm run test:php:base",
+		"test:php:base": "wp-env --config=.wp-env.test.json run --env-cwd='wp-content/plugins/rs-csv-importer-media-addon' wordpress vendor/bin/phpunit -c phpunit.xml.dist",
+		"wp-env": "wp-env",
+		"prepare": "husky"
+	},
+	"lint-staged": {
+		"*.php": [
+			"sh -c 'vendor/bin/phpcbf \"$@\" || true' --",
+			"vendor/bin/phpcs",
+			"sh -c 'composer phpstan' --"
+		],
+		"*.{js,json,yaml,yml}": "prettier --write"
+	}
+}
