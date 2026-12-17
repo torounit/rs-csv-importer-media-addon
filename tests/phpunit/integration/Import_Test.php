@@ -113,7 +113,7 @@ class Import_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Copies a fixture into the uploads directory, where local files may be imported from.
+	 * Copies a fixture into the uploads directory, the only place local files are imported from.
 	 *
 	 * @param string $fixture File name of the fixture.
 	 */
@@ -264,26 +264,6 @@ class Import_Test extends WP_UnitTestCase {
 		list( $post ) = $this->import( array( array( 'png' => $path ) ) );
 
 		$this->assertSame( $path, get_post_meta( $post->ID, 'png', true ) );
-	}
-
-	/**
-	 * Other directories can be allowed with a filter.
-	 */
-	public function test_local_file_in_allowed_directory_is_converted(): void {
-		$path = $this->copy_fixture( 'wapuu-original.png', $this->dir );
-
-		add_filter(
-			'really_simple_csv_importer_media_allowed_directories',
-			function ( array $directories ): array {
-				$directories[] = $this->dir;
-
-				return $directories;
-			}
-		);
-
-		list( $post ) = $this->import( array( array( 'png' => $path ) ) );
-
-		$this->assert_attachment( $post, 'png' );
 	}
 
 	/**

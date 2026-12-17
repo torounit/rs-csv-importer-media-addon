@@ -77,8 +77,8 @@ class File_Policy {
 			return null;
 		}
 
-		// The value may be a symbolic link to a file of another type, or in another directory.
-		if ( ! $this->is_allowed_type( wp_basename( $file ) ) || ! $this->is_in_allowed_directory( $file ) ) {
+		// The value may be a symbolic link to a file of another type, or outside the uploads directory.
+		if ( ! $this->is_allowed_type( wp_basename( $file ) ) || ! $this->is_in_uploads_directory( $file ) ) {
 			return null;
 		}
 
@@ -124,39 +124,21 @@ class File_Policy {
 	}
 
 	/**
-	 * Whether the file is in a directory local files may be imported from.
+	 * Whether the file is in the uploads directory.
+	 *
+	 * A file elsewhere would become an attachment without a working URL, as
+	 * attachments are registered where they are.
 	 *
 	 * @param string $file Resolved path of the file.
 	 */
-	private function is_in_allowed_directory( string $file ): bool {
+	private function is_in_uploads_directory( string $file ): bool {
 		$upload_dir = wp_get_upload_dir();
+		$directory  = realpath( $upload_dir['basedir'] );
 
-		/**
-		 * Filters the directories local files may be imported from.
-		 *
-		 * @since 2.0.0
-		 *
-		 * @param string[] $directories Absolute paths. Defaults to the uploads directory.
-		 */
-		$directories = apply_filters( 'really_simple_csv_importer_media_allowed_directories', array( $upload_dir['basedir'] ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Named after the hook above.
-
-		$file = wp_normalize_path( $file );
-
-		foreach ( (array) $directories as $directory ) {
-			if ( '' === $directory ) {
-				continue;
-			}
-
-			$directory = realpath( $directory );
-			if ( false === $directory ) {
-				continue;
-			}
-
-			if ( str_starts_with( $file, trailingslashit( wp_normalize_path( $directory ) ) ) ) {
-				return true;
-			}
+		if ( false === $directory ) {
+			return false;
 		}
 
-		return false;
+		return str_starts_with( wp_normalize_path( $file ), trailingslashit( wp_normalize_path( $directory ) ) );
 	}
 }

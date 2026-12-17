@@ -53,29 +53,18 @@ add_filter(
 
 The filter can only narrow the file types: a file type that WordPress does not allow to be uploaded, such as PHP or HTML, is never imported. Use the `upload_mimes` filter of WordPress to allow more file types.
 
-### Is it possible to import local files from another directory?
+### Is it possible to import local files?
 
-By default, local files are only imported from the uploads directory. Use the `really_simple_csv_importer_media_allowed_directories` filter to allow other directories.
+Yes, when the file is in the uploads directory of the site. Write its absolute path in the CSV file. The file is registered where it is.
 
-```php
-add_filter(
-	'really_simple_csv_importer_media_allowed_directories',
-	function ( $directories ) {
-		$directories[] = '/path/to/import-files';
-
-		return $directories;
-	}
-);
-```
-
-The files are registered where they are, and are not copied to the uploads directory.
+Files in other directories are not imported, as they would become attachments without a working URL.
 
 ## Changelog
 
 ### Unreleased
 
 - Security: only import files of a type that WordPress allows to be uploaded.
-- Security: only import local files from the uploads directory. Other directories can be allowed with the `really_simple_csv_importer_media_allowed_directories` filter.
+- Security: only import local files from the uploads directory, by their absolute path. Files elsewhere became attachments without a working URL.
 - Security: only download `http://` and `https://` URLs, and never read local files through a stream wrapper.
 - Keep the value, instead of replacing it with `0`, when its file could not be imported.
 - The file type of a URL is that of its path, so a URL with a query string is imported.

@@ -17,12 +17,12 @@ A CSV file is untrusted input, also when an administrator uploads it: it often c
 
 - File types: listed by `really_simple_csv_importer_media_ext2type` **and** allowed by WordPress for upload (`wp_check_filetype()`). The filter can only narrow them.
 - URLs: `http` and `https` only, and the file type is that of the path. Really Simple CSV Importer downloads with `download_url()`, which refuses internal addresses.
-- Local files: absolute paths only, never a stream wrapper, resolved with `realpath()` and inside a directory of `really_simple_csv_importer_media_allowed_directories` (the uploads directory by default). The file type is checked before the filesystem is touched.
+- Local files: absolute paths only, never a stream wrapper, resolved with `realpath()` and inside the uploads directory. Attachments are registered where the file is, so a file elsewhere would have no working URL. The file type is checked before the filesystem is touched.
 - A value that is not imported, or whose import fails, is kept as it is.
 
 Add a test to `tests/phpunit/integration/Import_Test.php` for every change to these rules.
 
-The filter names are public API: other code may reference them.
+The filter name is public API: other code may reference it.
 
 ## Commands
 
