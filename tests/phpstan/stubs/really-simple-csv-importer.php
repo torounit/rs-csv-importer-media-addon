@@ -5,32 +5,19 @@
  * @package RS_CSV_Importer_Media_Addon
  */
 
-class RS_CSV_Importer extends WP_Importer {
-
-	/** @var int */
-	public $id;
-
-	/** @var string */
-	public $file;
+class RSCSV_Import_Post_Helper {
 
 	/**
-	 * @param array<string, mixed> $post
-	 * @param array<string, mixed> $meta
-	 * @param array<string, mixed> $terms
-	 * @param string               $thumbnail
-	 * @param bool                 $is_update
+	 * @param int $post_id
 	 *
 	 * @return RSCSV_Import_Post_Helper
 	 */
-	public function save_post( $post, $meta, $terms, $thumbnail, $is_update ) {}
+	public static function getByID( $post_id ) {}
 
 	/**
-	 * @return void|false
+	 * @return WP_Error
 	 */
-	public function process_posts() {}
-}
-
-class RSCSV_Import_Post_Helper {
+	public function getError() {}
 
 	/**
 	 * @param array<string, mixed> $data
@@ -48,10 +35,11 @@ class RSCSV_Import_Post_Helper {
 	public function setAttachment( $file, $data = array() ) {}
 
 	/**
-	 * @param string               $url
-	 * @param array<string, mixed> $args
+	 * @param string|int $code
+	 * @param string     $message
+	 * @param mixed      $data
 	 *
-	 * @return string
+	 * @return void
 	 */
-	public function remoteGet( $url, $args = array() ) {}
+	public function addError( $code, $message, $data = '' ) {}
 }
