@@ -1,3 +1,7 @@
+# Versions published in the last 3 days are not installed. CI installs through Aikido Safe Chain,
+# which hides recent versions, so the lockfile must not hold any.
+minimumReleaseAge: 4320
+
 # Dependency install scripts are blocked unless listed here.
 # fs-ext-extra-prebuilt ships prebuilt binaries, so its script is not needed.
 allowBuilds:

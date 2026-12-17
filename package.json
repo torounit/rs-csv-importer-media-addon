@@ -22,10 +22,10 @@
 	},
 	"packageManager": "pnpm@12.29.0",
 	"devDependencies": {
-		"@wordpress/env": "^12.4.1",
-		"@wordpress/prettier-config": "^5.4.1",
+		"@wordpress/env": "^12.2.0",
+		"@wordpress/prettier-config": "^5.0.0",
 		"husky": "^9.1.7",
-		"lint-staged": "^17.7.0",
+		"lint-staged": "^17.6.0",
 		"prettier": "npm:wp-prettier@^3.9.6"
 	},
 	"scripts": {
