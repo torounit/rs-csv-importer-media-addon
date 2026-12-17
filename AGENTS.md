@@ -4,12 +4,25 @@ Add-on for [Really Simple CSV Importer](https://wordpress.org/plugins/really-sim
 
 ## How it works
 
-- `rs-csv-importer-media-addon.php` hooks `really_simple_csv_importer_class`, so the importer saves each row with `RS_CSV_Importer_Media_Plus` instead of its own class. The importer creates a new instance per row.
-- `includes/class-rs-csv-importer-media-plus.php` extends `RS_CSV_Importer`. After the post is saved, each meta value that is a URL or an existing path of an allowed file type becomes an attachment.
-- `includes/class-rs-csv-media-cache.php` is a singleton that maps imported values to attachment IDs, so the same file is imported once per request.
-- The allowed file types are those of `wp_ext2type()`, filterable with `really_simple_csv_importer_media_ext2type`.
+The add-on works through the hooks of Really Simple CSV Importer, and calls its `RSCSV_Import_Post_Helper` to download files and create attachments. It does not replace the importer class (`really_simple_csv_importer_class`), which only one plugin can do.
 
-The class names and the filter name are public API: other code may reference them.
+- `rs-csv-importer-media-addon.php` loads the classes and runs `Plugin::init()` on `plugins_loaded`.
+- `includes/class-plugin.php` is the composition root: it creates the components and registers the hooks.
+- `includes/class-media-importer.php` keeps the post meta of a row on `really_simple_csv_importer_save_meta` (the post has no ID yet), and imports its media on `really_simple_csv_importer_post_saved`. The latter does not fire for a dry run or a row with errors. Imported values are cached per request, so the same file is imported once.
+- `includes/class-file-policy.php` decides which values may be imported. All security rules live here.
+
+## Security
+
+A CSV file is untrusted input, also when an administrator uploads it: it often comes from someone else, and on multisite a site administrator is not a super admin. It must not make the site download or expose a file that could not be uploaded to the media library by hand.
+
+- File types: listed by `really_simple_csv_importer_media_ext2type` **and** allowed by WordPress for upload (`wp_check_filetype()`). The filter can only narrow them.
+- URLs: `http` and `https` only, and the file type is that of the path. Really Simple CSV Importer downloads with `download_url()`, which refuses internal addresses.
+- Local files: absolute paths only, never a stream wrapper, resolved with `realpath()` and inside a directory of `really_simple_csv_importer_media_allowed_directories` (the uploads directory by default). The file type is checked before the filesystem is touched.
+- A value that is not imported, or whose import fails, is kept as it is.
+
+Add a test to `tests/phpunit/integration/Import_Test.php` for every change to these rules.
+
+The filter names are public API: other code may reference them.
 
 ## Commands
 

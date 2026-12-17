@@ -7,9 +7,7 @@
 
 namespace RS_CSV_Importer_Media_Addon\Tests\Integration;
 
-use ReflectionProperty;
 use RS_CSV_Importer;
-use RS_CSV_Media_Cache;
 use WP_Post;
 use WP_UnitTestCase;
 
@@ -18,12 +16,14 @@ use WP_UnitTestCase;
  */
 class Import_Test extends WP_UnitTestCase {
 
-	private const PAGE_URL = 'https://example.com/wapuu/';
-	private const PNG_URL  = 'https://example.com/wapuu/wapuu-original.png';
-	private const SVG_URL  = 'https://example.com/wapuu/wapuu-original.svg';
+	private const PAGE_URL    = 'https://example.com/wapuu/';
+	private const PNG_URL     = 'https://example.com/wapuu/wapuu-original.png';
+	private const SVG_URL     = 'https://example.com/wapuu/wapuu-original.svg';
+	private const PHP_URL     = 'https://example.com/wapuu/shell.php';
+	private const MISSING_URL = 'https://example.com/wapuu/missing.png';
 
 	/**
-	 * Directory of the local files and the CSV file.
+	 * Directory outside the uploads directory, for the CSV file and local files.
 	 *
 	 * @var string
 	 */
@@ -44,45 +44,15 @@ class Import_Test extends WP_UnitTestCase {
 	private $requested_urls = array();
 
 	/**
-	 * Imports the CSV file.
+	 * Prepares the directories and the HTTP mock.
 	 */
 	public function set_up(): void {
 		parent::set_up();
 
-		// The cache is a singleton, and would return attachments of earlier tests.
-		// Its class is only loaded by the first import.
-		if ( class_exists( RS_CSV_Media_Cache::class, false ) ) {
-			$instance = new ReflectionProperty( RS_CSV_Media_Cache::class, 'instance' );
-			$instance->setAccessible( true );
-			$instance->setValue( null, null );
-		}
-
 		$this->dir = get_temp_dir() . 'rs-csv-importer-media-addon-' . wp_generate_password( 8, false );
 		mkdir( $this->dir );
-		copy( dirname( __DIR__ ) . '/fixtures/wapuu-original.png', $this->dir . '/wapuu-original.png' );
-		copy( dirname( __DIR__ ) . '/fixtures/wapuu-original.svg', $this->dir . '/wapuu-original.svg' );
 
 		add_filter( 'pre_http_request', array( $this, 'mock_http_request' ), 10, 3 );
-
-		// The importer saves downloads with WP_Filesystem, which is not "direct" when the
-		// files of WordPress belong to another user than the one running the tests.
-		add_filter( 'filesystem_method', array( $this, 'use_direct_filesystem' ) );
-
-		$this->import_csv(
-			array(
-				array( 'post_type', 'post_status', 'post_title', 'url', 'png', 'local_png', 'svg', 'local_svg' ),
-				array(
-					'post',
-					'publish',
-					'wapuu',
-					self::PAGE_URL,
-					self::PNG_URL,
-					$this->dir . '/wapuu-original.png',
-					self::SVG_URL,
-					$this->dir . '/wapuu-original.svg',
-				),
-			)
-		);
 	}
 
 	/**
@@ -108,7 +78,7 @@ class Import_Test extends WP_UnitTestCase {
 	public function mock_http_request( $response, array $parsed_args, string $url ): array {
 		$this->requested_urls[] = $url;
 
-		$found = self::PNG_URL === $url;
+		$found = in_array( strtok( $url, '?' ), array( self::PNG_URL, self::PHP_URL ), true );
 		$body  = $found ? (string) file_get_contents( dirname( __DIR__ ) . '/fixtures/wapuu-original.png' ) : '';
 
 		// A streamed request, as download_url() makes, expects the body in a file.
@@ -129,22 +99,44 @@ class Import_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Makes WP_Filesystem write files directly.
+	 * Copies a fixture, and returns the path of the copy.
+	 *
+	 * @param string $fixture   File name of the fixture.
+	 * @param string $directory Directory to copy it to.
+	 * @param string $name      File name of the copy. Defaults to the name of the fixture.
 	 */
-	public function use_direct_filesystem(): string {
-		return 'direct';
+	private function copy_fixture( string $fixture, string $directory, string $name = '' ): string {
+		$path = trailingslashit( $directory ) . ( $name ? $name : $fixture );
+		copy( dirname( __DIR__ ) . '/fixtures/' . $fixture, $path );
+
+		return $path;
 	}
 
 	/**
-	 * Imports rows as a CSV file.
+	 * Copies a fixture into the uploads directory, where local files may be imported from.
 	 *
-	 * @param array<int, string[]> $rows Rows, the header first.
+	 * @param string $fixture File name of the fixture.
 	 */
-	private function import_csv( array $rows ): void {
+	private function copy_fixture_to_uploads( string $fixture ): string {
+		$upload_dir = wp_upload_dir();
+
+		return $this->copy_fixture( $fixture, $upload_dir['path'], 'local-' . $fixture );
+	}
+
+	/**
+	 * Imports posts with the given post meta, one post per row.
+	 *
+	 * @param array<int, array<string, string>> $rows Post meta of each post, with the same keys.
+	 *
+	 * @return WP_Post[] The imported posts, in the order of the rows.
+	 */
+	private function import( array $rows ): array {
 		$file   = $this->dir . '/import.csv';
 		$handle = fopen( $file, 'w' );
-		foreach ( $rows as $row ) {
-			fputcsv( $handle, $row, ',', '"', '\\' );
+
+		fputcsv( $handle, array_merge( array( 'post_type', 'post_status', 'post_title' ), array_keys( $rows[0] ) ), ',', '"', '\\' );
+		foreach ( $rows as $index => $row ) {
+			fputcsv( $handle, array_merge( array( 'post', 'publish', 'Post ' . $index ), array_values( $row ) ), ',', '"', '\\' );
 		}
 		fclose( $handle );
 
@@ -160,68 +152,257 @@ class Import_Test extends WP_UnitTestCase {
 		$this->output = (string) ob_get_clean();
 
 		unset( $_POST['replace-by-title'] );
-	}
 
-	/**
-	 * Describes the import, to explain a failed assertion.
-	 */
-	private function get_import_report(): string {
-		$upload_dir = wp_upload_dir();
-
-		return sprintf(
-			"Importer output: %s\nUpload directory: %s (%s)\nUser: %d",
-			wp_strip_all_tags( $this->output ),
-			$upload_dir['path'],
-			$upload_dir['error'] ? $upload_dir['error'] : ( wp_is_writable( $upload_dir['path'] ) ? 'writable' : 'not writable' ),
-			function_exists( 'posix_geteuid' ) ? posix_geteuid() : -1
+		$posts = get_posts(
+			array(
+				'post_type' => 'post',
+				'orderby'   => 'ID',
+				'order'     => 'ASC',
+			)
 		);
+		$this->assertCount( count( $rows ), $posts, $this->output );
+
+		return $posts;
 	}
 
 	/**
-	 * Returns the imported post.
+	 * Asserts that a post meta value is the ID of an attachment, and returns the attachment.
+	 *
+	 * @param WP_Post $post Imported post.
+	 * @param string  $key  Post meta key.
 	 */
-	private function get_imported_post(): WP_Post {
-		$posts = get_posts( array( 'post_type' => 'post' ) );
-		$this->assertCount( 1, $posts );
+	private function assert_attachment( WP_Post $post, string $key ): WP_Post {
+		$attachment = get_post( (int) get_post_meta( $post->ID, $key, true ) );
 
-		return $posts[0];
+		$this->assertInstanceOf( WP_Post::class, $attachment, wp_strip_all_tags( $this->output ) );
+		$this->assertSame( 'attachment', $attachment->post_type );
+		$this->assertSame( 'image/png', $attachment->post_mime_type );
+
+		return $attachment;
+	}
+
+	/**
+	 * The add-on works through the hooks of the importer, and leaves its class alone.
+	 */
+	public function test_importer_class_is_not_replaced(): void {
+		$this->assertNull( apply_filters( 'really_simple_csv_importer_class', null ) );
 	}
 
 	/**
 	 * A URL of an allowed file type is downloaded and replaced with the attachment ID.
 	 */
-	public function test_url_convert(): void {
-		$post       = $this->get_imported_post();
-		$attachment = get_post( (int) get_post_meta( $post->ID, 'png', true ) );
+	public function test_url_is_converted(): void {
+		list( $post ) = $this->import( array( array( 'png' => self::PNG_URL ) ) );
 
-		$this->assertInstanceOf( WP_Post::class, $attachment, $this->get_import_report() );
-		$this->assertSame( 'attachment', $attachment->post_type );
-		$this->assertSame( 'image/png', $attachment->post_mime_type );
+		$attachment = $this->assert_attachment( $post, 'png' );
+
 		$this->assertSame( $post->ID, $attachment->post_parent );
 		$this->assertFileExists( (string) get_attached_file( $attachment->ID ) );
-	}
-
-	/**
-	 * A local path of an allowed file type is replaced with the attachment ID.
-	 */
-	public function test_local_path_convert(): void {
-		$post       = $this->get_imported_post();
-		$attachment = get_post( (int) get_post_meta( $post->ID, 'local_png', true ) );
-
-		$this->assertInstanceOf( WP_Post::class, $attachment, $this->get_import_report() );
-		$this->assertSame( 'attachment', $attachment->post_type );
-		$this->assertSame( 'image/png', $attachment->post_mime_type );
-	}
-
-	/**
-	 * Other values are kept as they are.
-	 */
-	public function test_url_no_convert(): void {
-		$post = $this->get_imported_post();
-
-		$this->assertSame( self::PAGE_URL, get_post_meta( $post->ID, 'url', true ) );
-		$this->assertSame( self::SVG_URL, get_post_meta( $post->ID, 'svg', true ) );
-		$this->assertSame( $this->dir . '/wapuu-original.svg', get_post_meta( $post->ID, 'local_svg', true ) );
 		$this->assertSame( array( self::PNG_URL ), $this->requested_urls );
+	}
+
+	/**
+	 * The file type of a URL is that of its path, whatever its query string.
+	 */
+	public function test_url_with_query_string_is_converted(): void {
+		list( $post ) = $this->import( array( array( 'png' => self::PNG_URL . '?v=1.php' ) ) );
+
+		$this->assert_attachment( $post, 'png' );
+	}
+
+	/**
+	 * The same value is imported once, also across rows.
+	 */
+	public function test_same_url_is_imported_once(): void {
+		$row = array(
+			'first'  => self::PNG_URL,
+			'second' => self::PNG_URL,
+		);
+
+		$posts = $this->import( array( $row, $row ) );
+
+		$attachment_id = (int) get_post_meta( $posts[0]->ID, 'first', true );
+
+		$this->assert_attachment( $posts[0], 'first' );
+		$this->assertSame( $attachment_id, (int) get_post_meta( $posts[0]->ID, 'second', true ) );
+		$this->assertSame( $attachment_id, (int) get_post_meta( $posts[1]->ID, 'first', true ) );
+		$this->assertSame( array( self::PNG_URL ), $this->requested_urls );
+	}
+
+	/**
+	 * A local file in the uploads directory is replaced with the attachment ID.
+	 */
+	public function test_local_file_in_uploads_is_converted(): void {
+		$path = $this->copy_fixture_to_uploads( 'wapuu-original.png' );
+
+		list( $post ) = $this->import( array( array( 'png' => $path ) ) );
+
+		$this->assert_attachment( $post, 'png' );
+	}
+
+	/**
+	 * A local file outside the uploads directory is left alone.
+	 */
+	public function test_local_file_outside_uploads_is_kept(): void {
+		$path = $this->copy_fixture( 'wapuu-original.png', $this->dir );
+
+		list( $post ) = $this->import( array( array( 'png' => $path ) ) );
+
+		$this->assertSame( $path, get_post_meta( $post->ID, 'png', true ) );
+	}
+
+	/**
+	 * The uploads directory cannot be left with "..".
+	 */
+	public function test_local_file_reached_through_uploads_is_kept(): void {
+		$upload_dir = wp_upload_dir();
+		$real_path  = $this->copy_fixture( 'wapuu-original.png', $this->dir );
+		$path       = $upload_dir['path'] . '/' . str_repeat( '../', substr_count( $upload_dir['path'], '/' ) ) . ltrim( $real_path, '/' );
+
+		$this->assertFileExists( $path );
+
+		list( $post ) = $this->import( array( array( 'png' => $path ) ) );
+
+		$this->assertSame( $path, get_post_meta( $post->ID, 'png', true ) );
+	}
+
+	/**
+	 * Other directories can be allowed with a filter.
+	 */
+	public function test_local_file_in_allowed_directory_is_converted(): void {
+		$path = $this->copy_fixture( 'wapuu-original.png', $this->dir );
+
+		add_filter(
+			'really_simple_csv_importer_media_allowed_directories',
+			function ( array $directories ): array {
+				$directories[] = $this->dir;
+
+				return $directories;
+			}
+		);
+
+		list( $post ) = $this->import( array( array( 'png' => $path ) ) );
+
+		$this->assert_attachment( $post, 'png' );
+	}
+
+	/**
+	 * Stream wrappers and relative paths are never treated as local files.
+	 */
+	public function test_stream_wrappers_are_kept(): void {
+		$path   = $this->copy_fixture_to_uploads( 'wapuu-original.png' );
+		$values = array(
+			'file'     => 'file://' . $path,
+			'phar'     => 'phar://' . $path . '/image.png',
+			'ftp'      => 'ftp://example.com/wapuu-original.png',
+			'relative' => 'wapuu-original.png',
+		);
+
+		list( $post ) = $this->import( array( $values ) );
+
+		foreach ( $values as $key => $value ) {
+			$this->assertSame( $value, get_post_meta( $post->ID, $key, true ), $key );
+		}
+		$this->assertSame( array(), $this->requested_urls );
+	}
+
+	/**
+	 * Values that are not files of an allowed type are kept, without a request.
+	 */
+	public function test_other_values_are_kept(): void {
+		$values = array(
+			'url'       => self::PAGE_URL,
+			'svg'       => self::SVG_URL,
+			'local_svg' => $this->copy_fixture_to_uploads( 'wapuu-original.svg' ),
+			'text'      => 'wapuu-original.png is a file name',
+		);
+
+		list( $post ) = $this->import( array( $values ) );
+
+		foreach ( $values as $key => $value ) {
+			$this->assertSame( $value, get_post_meta( $post->ID, $key, true ), $key );
+		}
+		$this->assertSame( array(), $this->requested_urls );
+	}
+
+	/**
+	 * A file type WordPress does not let users upload is never downloaded, even
+	 * when the filter of the add-on lists it.
+	 */
+	public function test_disallowed_file_type_is_not_downloaded(): void {
+		$local = $this->copy_fixture( 'wapuu-original.png', wp_upload_dir()['path'], 'local-shell.php' );
+
+		list( $post ) = $this->import(
+			array(
+				array(
+					'php'       => self::PHP_URL,
+					'local_php' => $local,
+				),
+			)
+		);
+
+		$this->assertSame( self::PHP_URL, get_post_meta( $post->ID, 'php', true ) );
+		$this->assertSame( $local, get_post_meta( $post->ID, 'local_php', true ) );
+		$this->assertSame( array(), $this->requested_urls );
+		$this->assertFileDoesNotExist( wp_upload_dir()['path'] . '/shell.php' );
+		$this->assertCount( 0, get_posts( array( 'post_type' => 'attachment' ) ) );
+	}
+
+	/**
+	 * The file types can be narrowed with the filter of the add-on.
+	 */
+	public function test_file_types_can_be_filtered(): void {
+		add_filter(
+			'really_simple_csv_importer_media_ext2type',
+			function (): array {
+				return array( 'image' => array( 'jpg' ) );
+			}
+		);
+
+		list( $post ) = $this->import( array( array( 'png' => self::PNG_URL ) ) );
+
+		$this->assertSame( self::PNG_URL, get_post_meta( $post->ID, 'png', true ) );
+		$this->assertSame( array(), $this->requested_urls );
+	}
+
+	/**
+	 * A failed download keeps the value and reports the error, and is not cached.
+	 */
+	public function test_failed_download_keeps_the_value(): void {
+		$row = array( 'png' => self::MISSING_URL );
+
+		$posts = $this->import( array( $row, $row ) );
+
+		$this->assertSame( self::MISSING_URL, get_post_meta( $posts[0]->ID, 'png', true ) );
+		$this->assertSame( self::MISSING_URL, get_post_meta( $posts[1]->ID, 'png', true ) );
+		$this->assertSame( array( self::MISSING_URL, self::MISSING_URL ), $this->requested_urls );
+		$this->assertStringContainsString( 'Not Found', $this->output );
+		$this->assertCount( 0, get_posts( array( 'post_type' => 'attachment' ) ) );
+	}
+
+	/**
+	 * Nothing is downloaded for a dry run.
+	 */
+	public function test_dry_run_downloads_nothing(): void {
+		add_filter( 'really_simple_csv_importer_dry_run', '__return_true' );
+
+		$file   = $this->dir . '/import.csv';
+		$handle = fopen( $file, 'w' );
+		fputcsv( $handle, array( 'post_type', 'post_status', 'post_title', 'png' ), ',', '"', '\\' );
+		fputcsv( $handle, array( 'post', 'publish', 'Post', self::PNG_URL ), ',', '"', '\\' );
+		fclose( $handle );
+
+		$importer       = new RS_CSV_Importer();
+		$importer->id   = 0;
+		$importer->file = $file;
+
+		$_POST['replace-by-title'] = '0';
+		ob_start();
+		$importer->process_posts();
+		ob_end_clean();
+		unset( $_POST['replace-by-title'] );
+
+		$this->assertSame( array(), $this->requested_urls );
+		$this->assertCount( 0, get_posts( array( 'post_type' => 'post' ) ) );
 	}
 }

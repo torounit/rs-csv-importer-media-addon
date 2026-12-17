@@ -18,6 +18,13 @@ Really Simple CSV Importer Add-on. Media's URL (Images, Documents... etc) in CSV
 
 Media's URL (Images, Documents... etc) in CSV, Download Media and Convert url to attachment ID.
 
+A custom field value is imported as an attachment when it is:
+
+- an `http://` or `https://` URL of a file, or
+- the absolute path of a file in the uploads directory of the site,
+
+and the file is of a type that WordPress allows to be uploaded to the media library. Other values are kept as they are, and so is a value whose file could not be imported.
+
 GitHub: [https://github.com/torounit/rs-csv-importer-media-addon](https://github.com/torounit/rs-csv-importer-media-addon)
 
 ## Installation
@@ -28,34 +35,54 @@ GitHub: [https://github.com/torounit/rs-csv-importer-media-addon](https://github
 
 ## Frequently Asked Questions
 
-### Is it possible to change the file type that allows the upload?
+### Is it possible to change the file types that are imported?
 
-Use `really_simple_csv_importer_media_ext2type` for change file extension to allowed.
+Use the `really_simple_csv_importer_media_ext2type` filter to change the file extensions that are imported.
 
 ```php
-add_filter( 'really_simple_csv_importer_media_ext2type', 'really_simple_csv_importer_media_ext2type' );
-
-function really_simple_csv_importer_media_ext2type( $types ) {
-	return array(
-		'image'       => array( 'jpg', 'jpeg', 'jpe', 'gif', 'png' ),
-		'audio'       => array( 'mp3', 'ogg', 'wav', 'wma' ),
-		'video'       => array( 'mov', 'mp4', 'mpeg', 'mpg', 'ogm', 'ogv', 'wmv' ),
-		'document'    => array( 'doc', 'docx', 'odt', 'pages', 'pdf', 'psd' ),
-		'spreadsheet' => array( 'ods', 'xls', 'xlsx' ),
-		'interactive' => array( 'swf', 'key', 'ppt', 'pptx', 'odp' ),
-		'text'        => array( 'asc', 'csv', 'tsv', 'txt' ),
-		'archive'     => array( 'dmg', 'gz', 'rar', 'tar', 'tgz', 'zip' ),
-		'code'        => array( 'css', 'htm', 'html', 'php', 'js' ),
-	);
-}
+add_filter(
+	'really_simple_csv_importer_media_ext2type',
+	function ( $types ) {
+		return array(
+			'image'    => array( 'jpg', 'jpeg', 'jpe', 'gif', 'png' ),
+			'document' => array( 'pdf' ),
+		);
+	}
+);
 ```
+
+The filter can only narrow the file types: a file type that WordPress does not allow to be uploaded, such as PHP or HTML, is never imported. Use the `upload_mimes` filter of WordPress to allow more file types.
+
+### Is it possible to import local files from another directory?
+
+By default, local files are only imported from the uploads directory. Use the `really_simple_csv_importer_media_allowed_directories` filter to allow other directories.
+
+```php
+add_filter(
+	'really_simple_csv_importer_media_allowed_directories',
+	function ( $directories ) {
+		$directories[] = '/path/to/import-files';
+
+		return $directories;
+	}
+);
+```
+
+The files are registered where they are, and are not copied to the uploads directory.
 
 ## Changelog
 
 ### Unreleased
 
+- Security: only import files of a type that WordPress allows to be uploaded.
+- Security: only import local files from the uploads directory. Other directories can be allowed with the `really_simple_csv_importer_media_allowed_directories` filter.
+- Security: only download `http://` and `https://` URLs, and never read local files through a stream wrapper.
+- Keep the value, instead of replacing it with `0`, when its file could not be imported.
+- The file type of a URL is that of its path, so a URL with a query string is imported.
 - Fix a fatal error on import with recent versions of WordPress.
-- Require WordPress 7.0 and PHP 8.2.
+- Fix an error on PHP 8 when a custom field value is not a string.
+- Work through the hooks of Really Simple CSV Importer, which leaves the `really_simple_csv_importer_class` filter to other add-ons. The `RS_CSV_Importer_Media_Plus` and `RS_CSV_Media_Cache` classes are removed.
+- Require WordPress 7.0, PHP 8.2 and Really Simple CSV Importer 1.3.1.
 
 ### 1.1.0
 

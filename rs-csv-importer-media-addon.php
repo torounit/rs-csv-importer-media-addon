@@ -16,27 +16,19 @@
  * @package RS_CSV_Importer_Media_Addon
  */
 
+declare(strict_types=1);
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-add_filter( 'really_simple_csv_importer_class', 'really_simple_csv_importer_class' );
+require_once __DIR__ . '/includes/class-file-policy.php';
+require_once __DIR__ . '/includes/class-media-importer.php';
+require_once __DIR__ . '/includes/class-plugin.php';
 
-/**
- * Replaces the importer class of Really Simple CSV Importer.
- *
- * @param string|null $importer_class The importer class name.
- *
- * @return string|null
- */
-function really_simple_csv_importer_class( $importer_class ) {
-
-	if ( ! class_exists( 'RS_CSV_Importer' ) ) {
-		return $importer_class;
+add_action(
+	'plugins_loaded',
+	function (): void {
+		( new RS_CSV_Importer_Media_Addon\Plugin() )->init();
 	}
-
-	require_once __DIR__ . '/includes/class-rs-csv-importer-media-plus.php';
-	require_once __DIR__ . '/includes/class-rs-csv-media-cache.php';
-
-	return 'RS_CSV_Importer_Media_Plus';
-}
+);
