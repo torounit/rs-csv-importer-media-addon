@@ -7,7 +7,7 @@ description: Use when the user wants to bump the plugin version (e.g. "bump vers
 
 Use this skill when the user wants to bump the plugin version (e.g. "bump version", "/bump-version").
 
-Version bumps go through a pull request, because `master` only accepts changes via PRs.
+Version bumps go through a pull request, because `main` only accepts changes via PRs.
 
 - `bin/bump-version.sh <version>` updates `rs-csv-importer-media-addon.php`, `README.md`, and `package.json`.
 - When a PR from a `release/*` branch is merged, CI (`.github/workflows/draft-release.yml`) creates a
@@ -38,12 +38,12 @@ Version bumps go through a pull request, because `master` only accepts changes v
    * Change description 2
    ```
 
-2. **Create a release branch from the latest `master`**
+2. **Create a release branch from the latest `main`**
 
    Choose the version following [Semantic Versioning](https://semver.org/).
 
    ```bash
-   git switch master && git pull --ff-only
+   git switch main && git pull --ff-only
    git switch -c release/<version>
    ```
 
@@ -67,14 +67,14 @@ Version bumps go through a pull request, because `master` only accepts changes v
    ```bash
    git commit -am "Release <version>"
    git push -u origin release/<version>
-   gh pr create --base master --title "Release <version>"
+   gh pr create --base main --title "Release <version>"
    ```
 
 5. **Publish the draft release**
 
    After the PR is merged, CI creates a draft release `<version>`. Ask the user to review and publish
    it in the GitHub web UI (https://github.com/torounit/rs-csv-importer-media-addon/releases). Publishing it tags
-   the merge commit on `master` and attaches the plugin zip (and deploys to WordPress.org once
+   the merge commit on `main` and attaches the plugin zip (and deploys to WordPress.org once
    `WPORG_DEPLOY` is set).
 
 ## Notes

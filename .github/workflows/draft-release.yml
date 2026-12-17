@@ -2,7 +2,7 @@ name: Draft Release
 on:
     pull_request:
         types: [closed]
-        branches: [master]
+        branches: [main]
 
 jobs:
     draft-release:

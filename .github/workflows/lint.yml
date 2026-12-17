@@ -4,7 +4,7 @@ on:
         paths-ignore:
             - '**.md'
     push:
-        branches: [master]
+        branches: [main]
         paths-ignore:
             - '**.md'
     workflow_call:
