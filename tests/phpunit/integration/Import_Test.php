@@ -30,6 +30,13 @@ class Import_Test extends WP_UnitTestCase {
 	private $dir;
 
 	/**
+	 * What the importer printed, which includes its errors.
+	 *
+	 * @var string
+	 */
+	private $output = '';
+
+	/**
 	 * URLs requested during the import.
 	 *
 	 * @var string[]
@@ -144,9 +151,24 @@ class Import_Test extends WP_UnitTestCase {
 
 		ob_start();
 		$importer->process_posts();
-		ob_end_clean();
+		$this->output = (string) ob_get_clean();
 
 		unset( $_POST['replace-by-title'] );
+	}
+
+	/**
+	 * Describes the import, to explain a failed assertion.
+	 */
+	private function get_import_report(): string {
+		$upload_dir = wp_upload_dir();
+
+		return sprintf(
+			"Importer output: %s\nUpload directory: %s (%s)\nUser: %d",
+			wp_strip_all_tags( $this->output ),
+			$upload_dir['path'],
+			$upload_dir['error'] ? $upload_dir['error'] : ( wp_is_writable( $upload_dir['path'] ) ? 'writable' : 'not writable' ),
+			function_exists( 'posix_geteuid' ) ? posix_geteuid() : -1
+		);
 	}
 
 	/**
@@ -166,7 +188,7 @@ class Import_Test extends WP_UnitTestCase {
 		$post       = $this->get_imported_post();
 		$attachment = get_post( (int) get_post_meta( $post->ID, 'png', true ) );
 
-		$this->assertInstanceOf( WP_Post::class, $attachment );
+		$this->assertInstanceOf( WP_Post::class, $attachment, $this->get_import_report() );
 		$this->assertSame( 'attachment', $attachment->post_type );
 		$this->assertSame( 'image/png', $attachment->post_mime_type );
 		$this->assertSame( $post->ID, $attachment->post_parent );
@@ -180,7 +202,7 @@ class Import_Test extends WP_UnitTestCase {
 		$post       = $this->get_imported_post();
 		$attachment = get_post( (int) get_post_meta( $post->ID, 'local_png', true ) );
 
-		$this->assertInstanceOf( WP_Post::class, $attachment );
+		$this->assertInstanceOf( WP_Post::class, $attachment, $this->get_import_report() );
 		$this->assertSame( 'attachment', $attachment->post_type );
 		$this->assertSame( 'image/png', $attachment->post_mime_type );
 	}
